@@ -106,7 +106,7 @@ if (form) {
           field.closest(".field-group")?.querySelector(".field-error")?.classList.add("is-visible");
           firstInvalid ??= field;
         }
-      } else if (!field.value) {
+      } else if (!field.value || !field.checkValidity()) {
         valid = false;
         field.setAttribute("aria-invalid", "true");
         field.closest(".field")?.querySelector(".field-error")?.classList.add("is-visible");

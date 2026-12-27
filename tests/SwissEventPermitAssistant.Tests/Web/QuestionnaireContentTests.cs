@@ -200,6 +200,41 @@ public sealed class QuestionnaireContentTests
         Assert.Contains("non ouverte au public", content);
     }
 
+    [Fact]
+    public void Index_derives_source_review_date_from_catalog_instead_of_hardcoding_stale_date()
+    {
+        var content = File.ReadAllText(ProjectFile("src/SwissEventPermitAssistant.Web/Pages/Index.cshtml"));
+
+        Assert.DoesNotContain("23.08.2026", content);
+        Assert.Contains("OfficialSources.All.Values", content);
+        Assert.Contains("OfficialResourceCatalog.LastCheckedDate", content);
+    }
+
+    [Fact]
+    public void Results_view_renders_modelstate_errors_and_french_beverage_not_sure_label()
+    {
+        var content = File.ReadAllText(ProjectFile("src/SwissEventPermitAssistant.Web/Pages/Results.cshtml"));
+
+        Assert.Contains("ViewData.ModelState.Values", content);
+        Assert.Contains("Boissons à confirmer", content);
+        Assert.Contains("input.EventName", content);
+        Assert.DoesNotContain("Display(input.BeverageMode.ToString())", content);
+    }
+
+    [Fact]
+    public void Stylesheet_defines_danger_custom_property_and_error_page_uses_defined_classes()
+    {
+        var css = File.ReadAllText(ProjectFile("src/SwissEventPermitAssistant.Web/wwwroot/css/site.css"));
+        var errorView = File.ReadAllText(ProjectFile("src/SwissEventPermitAssistant.Web/Pages/Error.cshtml"));
+        var layout = File.ReadAllText(ProjectFile("src/SwissEventPermitAssistant.Web/Pages/Shared/_Layout.cshtml"));
+
+        Assert.Contains("--danger:", css);
+        Assert.Contains("class=\"notice-block\"", errorView);
+        Assert.DoesNotContain("hero-compact", errorView);
+        Assert.DoesNotContain("SwissEventPermitAssistant.Web.styles.css", layout);
+        Assert.DoesNotContain("importmap", layout);
+    }
+
     private static string ProjectFile(string relativePath)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
