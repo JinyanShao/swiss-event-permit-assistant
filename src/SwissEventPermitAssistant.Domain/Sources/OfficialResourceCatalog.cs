@@ -18,7 +18,7 @@ public sealed record OfficialResource(
 
 public static class OfficialResourceCatalog
 {
-    private static readonly DateOnly ResourceCheckedDate = new(2026, 10, 17);
+    private static readonly DateOnly ResourceCheckedDate = new(2026, 12, 27);
 
     public static DateOnly LastCheckedDate => ResourceCheckedDate;
 

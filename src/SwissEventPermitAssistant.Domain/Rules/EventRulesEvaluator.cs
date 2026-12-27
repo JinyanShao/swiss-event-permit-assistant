@@ -238,6 +238,7 @@ public sealed class EventRulesEvaluator
 
     private static void AddInsuranceRules(EventProfile profile, List<DocumentRequirement> documents, List<ConfirmationItem> confirmations, HashSet<string> sourceIds)
     {
+        Use(sourceIds, "SRC-FR-FORM-B");
         documents.AddMerge(new DocumentRequirement("DOC-LIABILITY-INSURANCE", "Assurance responsabilité civile valable", RequirementStatus.NeedsConfirmation, "Les conditions et le formulaire Police locale actuels ne confirment pas une obligation générale; une RC peut être demandée selon l’événement.", ["R-RC-001"], "SRC-FR-FORM-B"));
 
         if (profile.HasLiabilityInsurance != YesNoUnknown.Yes)
@@ -265,14 +266,45 @@ public sealed class EventRulesEvaluator
         }
     }
 
-    private static AssessmentResult Build(List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds) =>
-        new(
+    private static AssessmentResult Build(List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
+    {
+        foreach (var action in actions)
+        {
+            Use(sourceIds, action.SourceId);
+            if (action.Deadline is not null)
+            {
+                Use(sourceIds, action.Deadline.SourceId);
+            }
+        }
+
+        foreach (var document in documents)
+        {
+            Use(sourceIds, document.SourceId);
+        }
+
+        foreach (var item in information)
+        {
+            Use(sourceIds, item.SourceId);
+        }
+
+        foreach (var confirmation in confirmations)
+        {
+            Use(sourceIds, confirmation.SourceId);
+        }
+
+        foreach (var deadline in deadlines)
+        {
+            Use(sourceIds, deadline.SourceId);
+        }
+
+        return new(
             actions.OrderBy(action => action.Id).ToArray(),
             documents.OrderBy(document => document.Id).ToArray(),
             information.OrderBy(item => item.Id).ToArray(),
-            confirmations.OrderBy(item => item.Id).ToArray(),
+            confirmations.OrderBy(confirmation => confirmation.Id).ToArray(),
             deadlines.OrderBy(deadline => deadline.Date ?? DateOnly.MaxValue).ThenBy(deadline => deadline.Id).ToArray(),
             sourceIds.Select(id => OfficialSources.All[id]).OrderBy(source => source.Id).ToArray());
+    }
 
     private Deadline CreateDaysBefore(string id, string label, DateOnly eventDate, int days, string sourceId)
     {
