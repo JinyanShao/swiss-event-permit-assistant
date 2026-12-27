@@ -286,16 +286,8 @@ public sealed class EventRulesEvaluator
         return new Deadline(id, label, date, $"Au moins {months} mois avant la manifestation.", DeadlineStatusFor(date), sourceId);
     }
 
-    private DeadlineStatus DeadlineStatusFor(DateOnly date)
-    {
-        var today = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
-        if (date < today)
-        {
-            return DeadlineStatus.Passed;
-        }
-
-        return date <= today.AddDays(14) ? DeadlineStatus.Approaching : DeadlineStatus.Confirmed;
-    }
+    private DeadlineStatus DeadlineStatusFor(DateOnly date) =>
+        new FribourgCalendar(_timeProvider).DeadlineStatusFor(date);
 
     private static string SourceForAttendance(int? attendance) =>
         attendance is null || attendance < 200

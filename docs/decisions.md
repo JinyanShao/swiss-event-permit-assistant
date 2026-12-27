@@ -79,7 +79,7 @@ Status legend: **Accepted** = reflected in current `main`. **Superseded** = repl
 **Consequences / trade-offs.**
 - + Deterministic tests: every test uses `FixedTimeProvider(2026-08-14 12:00 UTC)`.
 - The earlier `CreateUnconfirmed` helper became unused after the initial reconciliation and was removed in v0.1.5. `DeadlineStatus.Unconfirmed` is now used when the minimum lead time is known but an exact date is not calculated.
-- − `GetLocalNow()` uses the server's time zone (UTC on Azure Linux), not Europe/Zurich. Near midnight, the "today" used for status can be off by a day. Known limitation.
+- + Deadline status derives "today" from the injected UTC clock converted to `Europe/Zurich` via `FribourgCalendar`, preventing off-by-one drift near Swiss midnight on UTC servers; unit tests cover summer (CEST) and winter (CET) midnight boundaries.
 - − No test covers the exact band edges (199/200/1000/1001) or the 14-day "Approaching" edge. Tests use 80/150/500/1200.
 
 ---
