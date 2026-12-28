@@ -91,8 +91,8 @@ Status legend: **Accepted** = reflected in current `main`. **Superseded** = repl
 **Context.** Trust depends on showing *where* each requirement comes from and *when* it was checked. Official URLs also break: the Ville form and SmartEvent deep links returned errors on 2026-09-04 (`docs/PROJECT_STATUS.md`).
 
 **Decision.**
-- `OfficialSources.All` (`Domain/Sources/OfficialSource.cs`) is a dictionary of 8 `OfficialSource` records (`SRC-VDF-ENTRY`, `SRC-VDF-LT200`, `SRC-VDF-200-1000`, `SRC-VDF-GT1000`, `SRC-VDF-DURABILITY`, `SRC-FR-PATENTE-K`, `SRC-FR-FORM-B`, `SRC-OCN-SPORT`). Each has a `CheckedDate` and `Confidence` ("High"/"Medium"); the latest reconciliation is 2026-10-17.
-- Every rule output carries a `SourceId`. The evaluator collects used IDs (`Use(sourceIds, …)`) and returns only the sources that were cited.
+- `OfficialSources.All` (`Domain/Sources/OfficialSource.cs`) is a dictionary of 8 `OfficialSource` records (`SRC-VDF-ENTRY`, `SRC-VDF-LT200`, `SRC-VDF-200-1000`, `SRC-VDF-GT1000`, `SRC-VDF-DURABILITY`, `SRC-FR-PATENTE-K`, `SRC-FR-FORM-B`, `SRC-OCN-SPORT`). Each has a `CheckedDate` and `Confidence` ("High"/"Medium"); the latest reconciliation is 2026-12-27 (updating the Ville conditions PDF from v8 to v8.1 du 30.09.2026).
+- Every rule output carries a `SourceId`. The evaluator registers used IDs (`Use(sourceIds, …)`) and verifies in `Build(...)` that every emitted action, document, information item, confirmation, and deadline has its `OfficialSource` included in `AssessmentResult.Sources`.
 - `docs/PROJECT_STATUS.md` keeps the source table, dated review, and unresolved interpretations in one place.
 - `Results.cshtml` renders "Vérifiée le dd.MM.yyyy" per source (`SourceDisclosure`) and a "Sources officielles" rail.
 - **Separation of concerns:** `OfficialResourceCatalog.For(...)` adds *action links* (forms, guides) by result ID. The docs state these links "do not change rule triggers, deadlines, or requirement status". Tests lock this in: `Police_locale_action_resolves_to_current_ville_form_without_changing_rule_output`, `Smart_action_uses_existing_deadline_id_to_select_resource`, `Documents_without_specific_actionable_resource_do_not_get_vague_links`.
@@ -128,7 +128,7 @@ Status legend: **Accepted** = reflected in current `main`. **Superseded** = repl
 - − The questionnaire depends on JS: the form posts only the hidden JSON.
 - − The client can send any JSON. The server treats it as untrusted (typed deserialisation, safe enum defaults), but there are no request-size limits (listed as a recommended control in `docs/security/threat-model.md`).
 - − French-only text in the domain and views. There is no localisation layer, although Fribourg is bilingual FR/DE.
-- − The "Résultat indisponible" block in `Results.cshtml` always says the *date* is missing, even when the error is attendance or unreadable JSON. The `ModelState` message is not shown.
+- The "Résultat indisponible" block in `Results.cshtml` renders the actual `ModelState` validation error messages (with a generic fallback) instead of hardcoding a date-missing message.
 
 ---
 

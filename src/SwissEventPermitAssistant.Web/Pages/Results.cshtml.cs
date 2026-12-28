@@ -33,7 +33,7 @@ public sealed class ResultsModel(EventRulesEvaluator evaluator, TimeProvider tim
         {
             PropertyNameCaseInsensitive = true
         };
-        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+        jsonOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
 
         try
         {
@@ -57,9 +57,9 @@ public sealed class ResultsModel(EventRulesEvaluator evaluator, TimeProvider tim
             return Page();
         }
 
-        if (Input.Commune == Domain.Profiles.Commune.VilleDeFribourg && Input.ExpectedAttendance is null)
+        if (Input.Commune == Domain.Profiles.Commune.VilleDeFribourg && Input.ExpectedAttendance is null or < 1)
         {
-            ModelState.AddModelError(string.Empty, "Une estimation du nombre de personnes attendues est requise.");
+            ModelState.AddModelError(string.Empty, "Une estimation valide du nombre de personnes attendues (au moins 1) est requise.");
             return Page();
         }
 

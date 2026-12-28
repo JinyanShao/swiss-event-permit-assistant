@@ -18,9 +18,32 @@
 
 @if (!ViewData.ModelState.IsValid || result is null || input is null)
 {
-    <section class="notice-block">
+    var validationErrors = ViewData.ModelState.Values
+        .SelectMany(entry => entry.Errors)
+        .Select(error => error.ErrorMessage)
+        .Where(message => !string.IsNullOrWhiteSpace(message))
+        .Distinct()
+        .ToArray();
+
+    <section class="notice-block" role="alert">
         <h1>Résultat indisponible</h1>
-        <p>La date de la manifestation est nécessaire pour calculer les délais.</p>
+        @if (validationErrors.Length == 1)
+        {
+            <p>@validationErrors[0]</p>
+        }
+        else if (validationErrors.Length > 1)
+        {
+            <ul class="error-list">
+                @foreach (var message in validationErrors)
+                {
+                    <li>@message</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p>Les réponses soumises sont incomplètes ou invalides. Retournez au questionnaire pour vérifier vos informations.</p>
+        }
         <a class="button button-primary" asp-page="/Assessment">Modifier mes réponses</a>
     </section>
 }
@@ -45,12 +68,12 @@ else
     <section class="result-layout">
         <div class="result-main">
             <p class="eyebrow">Résultat de préparation</p>
-            <h1>Votre manifestation</h1>
+            <h1>@(string.IsNullOrWhiteSpace(input.EventName) ? "Votre manifestation" : input.EventName.Trim())</h1>
             <p class="event-summary">
                 @(input.ExpectedAttendance?.ToString() ?? "Nombre à confirmer") personnes/jour ·
                 Statut du lieu : @VenueStatusText(input.VenueKind) ·
                 Accès : @EventAccessText(input.IsPublicEvent) ·
-                @Display(input.BeverageMode.ToString()) ·
+                @BeverageStatusText(input.BeverageMode) ·
                 @input.EventDate?.ToString("dd.MM.yyyy")
             </p>
 
@@ -113,11 +136,16 @@ else
 
             <section class="result-section">
                 <h2>Documents à préparer</h2>
+                @if (result.Documents.Count == 0)
+                {
+                    <p>Aucun document spécifique n’a été identifié automatiquement. Vérifiez les points à confirmer.</p>
+                }
                 @foreach (var document in result.Documents)
                 {
                     <article class="ruled-item compact">
-                        <div class="item-marker">□</div>
+                        <div class="item-marker" aria-hidden="true">□</div>
                         <div>
+                            <p class="status-text">@StatusText(document.Status)</p>
                             <h3>@document.Title</h3>
                             <p>@document.Reason</p>
                             @if (document.TriggeredByRuleIds.Count > 1)
@@ -138,7 +166,7 @@ else
                     @foreach (var info in result.Information)
                     {
                         <article class="ruled-item compact">
-                            <div class="item-marker">i</div>
+                            <div class="item-marker" aria-hidden="true">i</div>
                             <div>
                                 <h3>@info.Title</h3>
                                 <p>@info.Text</p>
@@ -171,7 +199,7 @@ else
             </section>
         </div>
 
-        <aside class="result-rail">
+        <aside class="result-rail" aria-label="Sources officielles">
             <h2>Sources officielles</h2>
             <p>Informations vérifiées le @FormatFrenchDate(earliestSourcesCheckedDate) à partir de sources officielles publiques.</p>
             @foreach (var source in result.Sources)
@@ -180,7 +208,7 @@ else
                     <summary>@source.Authority</summary>
                     <p>@source.Title</p>
                     <p class="metadata">Vérifiée le @source.CheckedDate.ToString("dd.MM.yyyy")</p>
-                    <a href="@source.Url" target="_blank" rel="noreferrer">Lien officiel →</a>
+                    <a href="@source.Url" target="_blank" rel="noopener noreferrer">Lien officiel →</a>
                 </details>
             }
             <a class="button button-secondary wide" asp-page="/Assessment">Modifier mes réponses</a>
@@ -210,12 +238,12 @@ else
         _ => string.Empty
     };
 
-    private static string Display(string value) => value switch
+    private static string BeverageStatusText(BeverageMode beverageMode) => beverageMode switch
     {
-        "BeveragesSold" => "Boissons vendues",
-        "BeveragesFree" => "Boissons offertes",
-        "NoBeverages" => "Sans boissons",
-        _ => value
+        BeverageMode.BeveragesSold => "Boissons vendues",
+        BeverageMode.BeveragesFree => "Boissons offertes",
+        BeverageMode.NoBeverages => "Sans boissons",
+        _ => "Boissons à confirmer"
     };
 
     private static string VenueStatusText(VenueKind venueKind) => venueKind switch
@@ -243,8 +271,8 @@ else
         var html = $"""
             <details class="inline-source">
                 <summary>Source officielle</summary>
-                <p>{WebUtility.HtmlEncode(source.Authority)} · vérifiée le {source.CheckedDate:dd.MM.yyyy}</p>
-                <a href="{WebUtility.HtmlEncode(source.Url.ToString())}" target="_blank" rel="noreferrer">Voir la source officielle →</a>
+                <p>{WebUtility.HtmlEncode(source.Authority)} · {WebUtility.HtmlEncode(source.Title)} · vérifiée le {source.CheckedDate:dd.MM.yyyy}</p>
+                <a href="{WebUtility.HtmlEncode(source.Url.ToString())}" target="_blank" rel="noopener noreferrer">Voir la source officielle →</a>
             </details>
             """;
         return new HtmlString(html);
@@ -261,7 +289,7 @@ else
             string.Empty,
             resources.Select(resource =>
                 $"""
-                <li><a href="{WebUtility.HtmlEncode(resource.Url.ToString())}" target="_blank" rel="noreferrer">{WebUtility.HtmlEncode(resource.Label)} →</a></li>
+                <li><a href="{WebUtility.HtmlEncode(resource.Url.ToString())}" target="_blank" rel="noopener noreferrer">{WebUtility.HtmlEncode(resource.Label)} →</a></li>
                 """));
 
         return new HtmlString($"""

@@ -1,8 +1,13 @@
 ﻿@page
+@using SwissEventPermitAssistant.Domain.Sources
 @model IndexModel
 @{
     ViewData["Title"] = "Préparer une manifestation";
     ViewData["PageTitle"] = "Préparer une manifestation à Fribourg | Swiss Event Permit Assistant";
+    var earliestSourcesCheckedDate = OfficialSources.All.Values
+        .Select(source => source.CheckedDate)
+        .Append(OfficialResourceCatalog.LastCheckedDate)
+        .Min();
 }
 
 @section Head {
@@ -43,7 +48,7 @@
         </section>
         <section>
             <h2>Sources officielles</h2>
-            <p>Vérifiées le 23.08.2026.</p>
+            <p>Vérifiées le @earliestSourcesCheckedDate.ToString("dd.MM.yyyy").</p>
         </section>
         <section>
             <h2>À préparer</h2>

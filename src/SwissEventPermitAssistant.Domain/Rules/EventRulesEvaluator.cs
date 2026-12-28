@@ -238,6 +238,7 @@ public sealed class EventRulesEvaluator
 
     private static void AddInsuranceRules(EventProfile profile, List<DocumentRequirement> documents, List<ConfirmationItem> confirmations, HashSet<string> sourceIds)
     {
+        Use(sourceIds, "SRC-FR-FORM-B");
         documents.AddMerge(new DocumentRequirement("DOC-LIABILITY-INSURANCE", "Assurance responsabilité civile valable", RequirementStatus.NeedsConfirmation, "Les conditions et le formulaire Police locale actuels ne confirment pas une obligation générale; une RC peut être demandée selon l’événement.", ["R-RC-001"], "SRC-FR-FORM-B"));
 
         if (profile.HasLiabilityInsurance != YesNoUnknown.Yes)
@@ -250,9 +251,12 @@ public sealed class EventRulesEvaluator
     {
         if (profile.NeedsMunicipalMaterialOrDecorations)
         {
-            var deadline = CreateDaysBefore("DL-MATERIAL-30", "Matériel ou décorations communales", profile.EventDate, 30, SourceForAttendance(profile.ExpectedAttendance));
+            var deadline = CreateDaysBefore("DL-MATERIAL-30", "Matériel ou décorations communales", profile.EventDate, 30, "SRC-VDF-ENTRY") with
+            {
+                Basis = "La Ville indique 30 jours pour le matériel et les décorations florales. Pour le matériel, les conditions générales (§ 11.3) indiquent 4 semaines. Confirmez le délai avec la Voirie."
+            };
             deadlines.AddUnique(deadline);
-            actions.AddUnique(new ActionRequirement("ACT-MUNICIPAL-MATERIAL", "Matériel ou décorations communales", RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué un besoin de matériel ou de décorations communales.", SourceForAttendance(profile.ExpectedAttendance), deadline));
+            actions.AddUnique(new ActionRequirement("ACT-MUNICIPAL-MATERIAL", "Matériel ou décorations communales", RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué un besoin de matériel ou de décorations communales.", "SRC-VDF-ENTRY", deadline));
             Use(sourceIds, SourceForAttendance(profile.ExpectedAttendance));
         }
 
@@ -265,14 +269,45 @@ public sealed class EventRulesEvaluator
         }
     }
 
-    private static AssessmentResult Build(List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds) =>
-        new(
+    private static AssessmentResult Build(List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
+    {
+        foreach (var action in actions)
+        {
+            Use(sourceIds, action.SourceId);
+            if (action.Deadline is not null)
+            {
+                Use(sourceIds, action.Deadline.SourceId);
+            }
+        }
+
+        foreach (var document in documents)
+        {
+            Use(sourceIds, document.SourceId);
+        }
+
+        foreach (var item in information)
+        {
+            Use(sourceIds, item.SourceId);
+        }
+
+        foreach (var confirmation in confirmations)
+        {
+            Use(sourceIds, confirmation.SourceId);
+        }
+
+        foreach (var deadline in deadlines)
+        {
+            Use(sourceIds, deadline.SourceId);
+        }
+
+        return new(
             actions.OrderBy(action => action.Id).ToArray(),
             documents.OrderBy(document => document.Id).ToArray(),
             information.OrderBy(item => item.Id).ToArray(),
-            confirmations.OrderBy(item => item.Id).ToArray(),
+            confirmations.OrderBy(confirmation => confirmation.Id).ToArray(),
             deadlines.OrderBy(deadline => deadline.Date ?? DateOnly.MaxValue).ThenBy(deadline => deadline.Id).ToArray(),
             sourceIds.Select(id => OfficialSources.All[id]).OrderBy(source => source.Id).ToArray());
+    }
 
     private Deadline CreateDaysBefore(string id, string label, DateOnly eventDate, int days, string sourceId)
     {
