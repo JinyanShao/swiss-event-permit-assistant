@@ -274,6 +274,30 @@ public sealed class EventRulesEvaluatorTests
         Assert.Contains(resultWithDrinks.Deadlines, deadline => deadline.Id == "DL-SMART-20" && deadline.Status == DeadlineStatus.Approaching);
     }
 
+    [Theory]
+    [InlineData(2026, 10, 19, 21, 59, 2026, 11, 8, DeadlineStatus.Approaching)]
+    [InlineData(2026, 10, 19, 22, 0, 2026, 11, 8, DeadlineStatus.Passed)]
+    [InlineData(2026, 12, 10, 22, 59, 2026, 12, 30, DeadlineStatus.Approaching)]
+    [InlineData(2026, 12, 10, 23, 0, 2026, 12, 30, DeadlineStatus.Passed)]
+    [InlineData(2026, 12, 10, 12, 0, 2027, 1, 13, DeadlineStatus.Approaching)]
+    [InlineData(2026, 12, 10, 12, 0, 2027, 1, 14, DeadlineStatus.Confirmed)]
+    public void Deadline_status_uses_fribourg_civil_date_across_summer_and_winter_utc_midnight(
+        int utcYear, int utcMonth, int utcDay, int utcHour, int utcMinute,
+        int eventYear, int eventMonth, int eventDay,
+        DeadlineStatus expectedStatus)
+    {
+        var now = new DateTimeOffset(utcYear, utcMonth, utcDay, utcHour, utcMinute, 0, TimeSpan.Zero);
+        var evaluator = new EventRulesEvaluator(new FixedTimeProvider(now));
+        var profile = DefaultProfile(expectedAttendance: 150, eventDate: new DateOnly(eventYear, eventMonth, eventDay)) with
+        {
+            BeverageMode = BeverageMode.BeveragesFree
+        };
+
+        var result = evaluator.Evaluate(profile);
+
+        Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-SMART-20" && deadline.Status == expectedStatus);
+    }
+
     [Fact]
     public void Temporary_installations_create_site_plan_and_installation_description()
     {

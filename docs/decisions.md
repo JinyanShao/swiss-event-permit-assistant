@@ -79,8 +79,7 @@ Status legend: **Accepted** = reflected in current `main`. **Superseded** = repl
 **Consequences / trade-offs.**
 - + Deterministic tests: every test uses `FixedTimeProvider(2026-08-14 12:00 UTC)`.
 - The earlier `CreateUnconfirmed` helper became unused after the initial reconciliation and was removed in v0.1.5. `DeadlineStatus.Unconfirmed` is now used when the minimum lead time is known but an exact date is not calculated.
-- − `GetLocalNow()` uses the server's time zone (UTC on Azure Linux), not Europe/Zurich. Near midnight, the "today" used for status can be off by a day. Known limitation.
-- − No test covers the exact band edges (199/200/1000/1001) or the 14-day "Approaching" edge. Tests use 80/150/500/1200.
+- The questionnaire and all deadlines share one Europe/Zurich calendar date per assessment. Tests cover summer and winter midnight, the 14-day boundary and attendance bands at 199, 200, 1000 and 1001.
 
 ---
 
@@ -138,14 +137,7 @@ Status legend: **Accepted** = reflected in current `main`. **Superseded** = repl
 
 **Context.** Wrong rules are the main risk ("Rule integrity" in the threat model). UX regressions found in user testing (preselected radios, private-venue wording) should not come back.
 
-**Decision.** There are 65 xUnit test cases in `tests/SwissEventPermitAssistant.Tests`, counted statically: 56 `[Fact]` plus 9 `[InlineData]` rows.
-
-| File | Cases | What it pins |
-| --- | ---: | --- |
-| `Rules/EventRulesEvaluatorTests.cs` | 37 | Each rule family, attendance bands (Theory `Smart_check_thresholds_remain_20_30_60_days`), deadline dates, `Passed` / `Approaching` status, scope exits, dedup/merge, "not sure" handling |
-| `Sources/OfficialResourceCatalogTests.cs` | 9 | Links attach by result ID and never alter rule output. The old eGov URL is not used |
-| `Web/ResultsModelTests.cs` | 3 | `ResultsModel.OnPost` with real JSON: out-of-scope communes need no date/attendance, Ville still does |
-| `Web/QuestionnaireContentTests.cs` | 16 | String assertions on `Assessment.cshtml`, `Results.cshtml`, `site.js`, `sitemap.xml`: required markers, no preselected radios, scope-only payload, corrupt-draft handling, the private-venue wording from round 2, and removal of `PrivateVenueOwnerAuthorizationAvailable` |
+**Decision.** The xUnit suite covers rules, catalogue links, source registration, questionnaire content and result model validation. Run `dotnet test` for the current case count.
 
 - `FixedTimeProvider : TimeProvider` (overrides `GetUtcNow`) is used in the rule, catalog and ResultsModel tests.
 - CI (`.github/workflows/ci.yml`) runs restore → build → test → publish on every push and PR to `main`, with `permissions: contents: read`.

@@ -63,8 +63,8 @@ public sealed class ResultsModel(EventRulesEvaluator evaluator, TimeProvider tim
             return Page();
         }
 
-        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
-        Result = evaluator.Evaluate(Input.ToEventProfile(today));
+        var calendar = new FribourgCalendar(timeProvider);
+        Result = evaluator.Evaluate(Input.ToEventProfile(calendar.Today), calendar);
         return Page();
     }
 }
