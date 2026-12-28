@@ -4,19 +4,18 @@
     ViewData["Title"] = Model.Heading;
 }
 
-<section class="hero hero-compact" aria-labelledby="error-title">
-    <p class="kicker">Erreur</p>
+<section class="notice-block" aria-labelledby="error-title">
+    <p class="eyebrow">Erreur</p>
     <h1 id="error-title">@Model.Heading</h1>
-    <p class="lede">@Model.Message</p>
-    <div class="hero-actions">
+    <p class="lead">@Model.Message</p>
+    <div class="error-actions">
         <a class="button button-primary" asp-page="/Assessment">Reprendre le questionnaire</a>
         <a class="button button-secondary" asp-page="/Index">Retour à l’accueil</a>
     </div>
+    @if (Model.ShowRequestId)
+    {
+        <p class="metadata">
+            Référence technique : <code>@Model.RequestId</code>
+        </p>
+    }
 </section>
-
-@if (Model.ShowRequestId)
-{
-    <p class="source-note">
-        Référence technique: <code>@Model.RequestId</code>
-    </p>
-}

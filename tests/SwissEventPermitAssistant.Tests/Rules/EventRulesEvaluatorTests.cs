@@ -279,6 +279,8 @@ public sealed class EventRulesEvaluatorTests
     [InlineData(2026, 10, 19, 22, 0, 2026, 11, 8, DeadlineStatus.Passed)]
     [InlineData(2026, 12, 10, 22, 59, 2026, 12, 30, DeadlineStatus.Approaching)]
     [InlineData(2026, 12, 10, 23, 0, 2026, 12, 30, DeadlineStatus.Passed)]
+    [InlineData(2026, 12, 10, 12, 0, 2027, 1, 13, DeadlineStatus.Approaching)]
+    [InlineData(2026, 12, 10, 12, 0, 2027, 1, 14, DeadlineStatus.Confirmed)]
     public void Deadline_status_uses_fribourg_civil_date_across_summer_and_winter_utc_midnight(
         int utcYear, int utcMonth, int utcDay, int utcHour, int utcMinute,
         int eventYear, int eventMonth, int eventDay,
@@ -333,7 +335,9 @@ public sealed class EventRulesEvaluatorTests
             NeedsAdvertisingBannerOrPublicPosting = true
         });
 
-        Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-MATERIAL-30" && deadline.Date == new DateOnly(2026, 9, 10));
+        Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-MATERIAL-30" &&
+            deadline.Date == new DateOnly(2026, 9, 10) && deadline.SourceId == "SRC-VDF-ENTRY" &&
+            deadline.Basis.Contains("4 semaines"));
         Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-ADVERTISING-20" && deadline.Date == new DateOnly(2026, 9, 20));
     }
 
@@ -497,6 +501,101 @@ public sealed class EventRulesEvaluatorTests
         var sitePlan = Assert.Single(result.Documents, document => document.Id == "DOC-SITE-PLAN");
         Assert.Contains("R-INSTALLATION-001", sitePlan.TriggeredByRuleIds);
         Assert.Contains("R-TRAFFIC-001", sitePlan.TriggeredByRuleIds);
+    }
+
+    [Fact]
+    public void Liability_insurance_confirmed_still_registers_source_for_liability_document()
+    {
+        var result = Evaluate(DefaultProfile(expectedAttendance: 150) with
+        {
+            HasLiabilityInsurance = YesNoUnknown.Yes
+        });
+
+        var document = Assert.Single(result.Documents, item => item.Id == "DOC-LIABILITY-INSURANCE");
+        Assert.DoesNotContain(result.Confirmations, item => item.Id == "CONF-RC");
+        Assert.Contains(result.Sources, source => source.Id == document.SourceId);
+    }
+
+    [Theory]
+    [InlineData(199, "DL-POLICE-20", "DL-SMART-20", "SRC-VDF-LT200")]
+    [InlineData(200, "DL-POLICE-30", "DL-SMART-30", "SRC-VDF-200-1000")]
+    [InlineData(1000, "DL-POLICE-30", "DL-SMART-30", "SRC-VDF-200-1000")]
+    [InlineData(1001, "DL-POLICE-60", "DL-SMART-60", "SRC-VDF-GT1000")]
+    public void Attendance_band_boundaries_select_expected_deadlines_and_sources(
+        int attendance,
+        string expectedPoliceDeadlineId,
+        string expectedSmartDeadlineId,
+        string expectedVilleSourceId)
+    {
+        var result = Evaluate(DefaultProfile(expectedAttendance: attendance) with
+        {
+            BeverageMode = BeverageMode.BeveragesFree
+        });
+
+        Assert.Contains(result.Deadlines, deadline => deadline.Id == expectedPoliceDeadlineId && deadline.SourceId == expectedVilleSourceId);
+        Assert.Contains(result.Deadlines, deadline => deadline.Id == expectedSmartDeadlineId && deadline.SourceId == "SRC-VDF-DURABILITY");
+        AssertEveryCitedSourceIsRegistered(result);
+    }
+
+    [Fact]
+    public void Every_emitted_requirement_can_be_traced_to_a_registered_source_across_scenarios()
+    {
+        var scenarios = new[]
+        {
+            DefaultProfile(expectedAttendance: 150),
+            DefaultProfile(expectedAttendance: 150) with { HasLiabilityInsurance = YesNoUnknown.No },
+            DefaultProfile(expectedAttendance: 500) with
+            {
+                BeverageMode = BeverageMode.BeveragesSold,
+                FoodMode = FoodMode.CookedFoodSold,
+                AlcoholMode = AlcoholMode.AlcoholSold,
+                HasAmplifiedMusicOrSound = YesNoUnknown.Yes,
+                EventEndTime = new TimeOnly(23, 30),
+                HasTemporaryInstallations = YesNoUnknown.Yes,
+                AffectsTrafficOrParking = YesNoUnknown.Yes,
+                HasProcessionOrRoute = YesNoUnknown.Yes,
+                IsSportCompetitionOnPublicRoad = YesNoUnknown.Yes,
+                NeedsMunicipalMaterialOrDecorations = true,
+                NeedsAdvertisingBannerOrPublicPosting = true,
+                UsesGasGrillOrHeater = YesNoUnknown.Yes
+            },
+            DefaultProfile(expectedAttendance: 80) with
+            {
+                VenueKind = VenueKind.PrivateVenue,
+                IsPublicEvent = YesNoUnknown.Yes,
+                BeverageMode = BeverageMode.BeveragesSold
+            },
+            DefaultProfile(expectedAttendance: null) with
+            {
+                VenueKind = VenueKind.NotSure,
+                BeverageMode = BeverageMode.NotSure,
+                FoodMode = FoodMode.NotSure,
+                AlcoholMode = AlcoholMode.NotSure
+            },
+            DefaultProfile(expectedAttendance: 150) with { Commune = Commune.Other },
+            DefaultProfile(expectedAttendance: 150) with { Commune = Commune.Unknown }
+        };
+
+        foreach (var profile in scenarios)
+        {
+            var result = Evaluate(profile);
+            AssertEveryCitedSourceIsRegistered(result);
+        }
+    }
+
+    private static void AssertEveryCitedSourceIsRegistered(AssessmentResult result)
+    {
+        var citedSourceIds = result.Actions.Select(action => action.SourceId)
+            .Concat(result.Actions.Where(action => action.Deadline is not null).Select(action => action.Deadline!.SourceId))
+            .Concat(result.Documents.Select(document => document.SourceId))
+            .Concat(result.Information.Select(item => item.SourceId))
+            .Concat(result.Confirmations.Select(confirmation => confirmation.SourceId))
+            .Concat(result.Deadlines.Select(deadline => deadline.SourceId))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var registeredSourceIds = result.Sources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Equal(citedSourceIds, registeredSourceIds);
     }
 
     private AssessmentResult Evaluate(EventProfile profile) => _evaluator.Evaluate(profile);

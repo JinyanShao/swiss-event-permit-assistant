@@ -13,7 +13,10 @@ public sealed class EventRulesEvaluator
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
-    public AssessmentResult Evaluate(EventProfile profile)
+    public AssessmentResult Evaluate(EventProfile profile) =>
+        Evaluate(profile, new FribourgCalendar(_timeProvider));
+
+    public AssessmentResult Evaluate(EventProfile profile, FribourgCalendar calendar)
     {
         var actions = new List<ActionRequirement>();
         var documents = new List<DocumentRequirement>();
@@ -35,12 +38,12 @@ public sealed class EventRulesEvaluator
         }
 
         AddPoliceLocaleRule(profile, actions, confirmations, deadlines, sourceIds);
-        AddPatenteKRules(profile, actions, documents, information, confirmations, deadlines, sourceIds);
-        AddSmartAndReuseRules(profile, actions, information, confirmations, deadlines, sourceIds);
+        AddPatenteKRules(calendar, profile, actions, documents, information, confirmations, deadlines, sourceIds);
+        AddSmartAndReuseRules(calendar, profile, actions, information, confirmations, deadlines, sourceIds);
         AddSetupRules(profile, documents, information, confirmations, sourceIds);
-        AddMobilityRules(profile, actions, documents, confirmations, deadlines, sourceIds);
+        AddMobilityRules(calendar, profile, actions, documents, confirmations, deadlines, sourceIds);
         AddInsuranceRules(profile, documents, confirmations, sourceIds);
-        AddOptionalVilleRules(profile, actions, deadlines, sourceIds);
+        AddOptionalVilleRules(calendar, profile, actions, deadlines, sourceIds);
 
         return Build(actions, documents, information, confirmations, deadlines, sourceIds);
     }
@@ -76,7 +79,7 @@ public sealed class EventRulesEvaluator
         actions.AddUnique(new ActionRequirement("ACT-POLICE-LOCALE", "Autorisation Police locale", RequirementStatus.Required, "Ville de Fribourg - Police locale", "La manifestation se trouve dans le périmètre Ville de Fribourg V0.1.", sourceId, deadline));
     }
 
-    private void AddPatenteKRules(EventProfile profile, List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
+    private static void AddPatenteKRules(FribourgCalendar calendar, EventProfile profile, List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
     {
         var patenteRequired = profile.BeverageMode == BeverageMode.BeveragesSold
             || profile.FoodMode is FoodMode.CookedFoodSold or FoodMode.OtherFoodSoldOrUnsure
@@ -84,7 +87,7 @@ public sealed class EventRulesEvaluator
 
         if (patenteRequired)
         {
-            var deadline = CreateDaysBefore("DL-PATENTE-K-60", "Patente K", profile.EventDate, 60, "SRC-FR-PATENTE-K");
+            var deadline = calendar.CreateDaysBefore("DL-PATENTE-K-60", "Patente K", profile.EventDate, 60, "SRC-FR-PATENTE-K");
             Use(sourceIds, "SRC-FR-PATENTE-K");
             deadlines.AddUnique(deadline);
             actions.AddUnique(new ActionRequirement("ACT-PATENTE-K", "Patente K", RequirementStatus.Required, "Préfecture du district", "Vous avez indiqué une vente de boissons, d’alcool ou de nourriture.", "SRC-FR-PATENTE-K", deadline));
@@ -124,7 +127,7 @@ public sealed class EventRulesEvaluator
         }
     }
 
-    private void AddSmartAndReuseRules(EventProfile profile, List<ActionRequirement> actions, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
+    private static void AddSmartAndReuseRules(FribourgCalendar calendar, EventProfile profile, List<ActionRequirement> actions, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
     {
         var confirmedBeverageService = profile.BeverageMode is BeverageMode.BeveragesSold or BeverageMode.BeveragesFree
             || profile.AlcoholMode is AlcoholMode.AlcoholSold or AlcoholMode.AlcoholFree;
@@ -150,7 +153,7 @@ public sealed class EventRulesEvaluator
 
             var attendance = profile.ExpectedAttendance.Value;
             var smartAction = SmartAction(attendance);
-            var deadline = CreateDaysBefore(SmartDeadlineId(attendance), smartAction, profile.EventDate, SmartDeadlineDays(attendance), "SRC-VDF-DURABILITY");
+            var deadline = calendar.CreateDaysBefore(SmartDeadlineId(attendance), smartAction, profile.EventDate, SmartDeadlineDays(attendance), "SRC-VDF-DURABILITY");
             deadlines.AddUnique(deadline);
             actions.AddUnique(new ActionRequirement("ACT-SMART-CHECK", smartAction, RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué des mets ou des boissons dans l’espace public.", "SRC-VDF-DURABILITY", deadline));
             Use(sourceIds, "SRC-VDF-DURABILITY");
@@ -204,7 +207,7 @@ public sealed class EventRulesEvaluator
         }
     }
 
-    private void AddMobilityRules(EventProfile profile, List<ActionRequirement> actions, List<DocumentRequirement> documents, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
+    private static void AddMobilityRules(FribourgCalendar calendar, EventProfile profile, List<ActionRequirement> actions, List<DocumentRequirement> documents, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
     {
         if (profile.AffectsTrafficOrParking == YesNoUnknown.Yes)
         {
@@ -229,7 +232,7 @@ public sealed class EventRulesEvaluator
 
         if (profile.IsSportCompetitionOnPublicRoad == YesNoUnknown.Yes)
         {
-            var deadline = CreateMonthsBefore("DL-OCN-2M", "Autorisation OCN", profile.EventDate, 2, "SRC-OCN-SPORT");
+            var deadline = calendar.CreateMonthsBefore("DL-OCN-2M", "Autorisation OCN", profile.EventDate, 2, "SRC-OCN-SPORT");
             deadlines.AddUnique(deadline);
             actions.AddUnique(new ActionRequirement("ACT-OCN-SPORT", "Autorisation OCN", RequirementStatus.Required, "Office de la circulation et de la navigation", "Vous avez indiqué une compétition sportive sur la voie publique.", "SRC-OCN-SPORT", deadline));
             Use(sourceIds, "SRC-OCN-SPORT");
@@ -238,6 +241,7 @@ public sealed class EventRulesEvaluator
 
     private static void AddInsuranceRules(EventProfile profile, List<DocumentRequirement> documents, List<ConfirmationItem> confirmations, HashSet<string> sourceIds)
     {
+        Use(sourceIds, "SRC-FR-FORM-B");
         documents.AddMerge(new DocumentRequirement("DOC-LIABILITY-INSURANCE", "Assurance responsabilité civile valable", RequirementStatus.NeedsConfirmation, "Les conditions et le formulaire Police locale actuels ne confirment pas une obligation générale; une RC peut être demandée selon l’événement.", ["R-RC-001"], "SRC-FR-FORM-B"));
 
         if (profile.HasLiabilityInsurance != YesNoUnknown.Yes)
@@ -246,48 +250,67 @@ public sealed class EventRulesEvaluator
         }
     }
 
-    private void AddOptionalVilleRules(EventProfile profile, List<ActionRequirement> actions, List<Deadline> deadlines, HashSet<string> sourceIds)
+    private static void AddOptionalVilleRules(FribourgCalendar calendar, EventProfile profile, List<ActionRequirement> actions, List<Deadline> deadlines, HashSet<string> sourceIds)
     {
         if (profile.NeedsMunicipalMaterialOrDecorations)
         {
-            var deadline = CreateDaysBefore("DL-MATERIAL-30", "Matériel ou décorations communales", profile.EventDate, 30, SourceForAttendance(profile.ExpectedAttendance));
+            var deadline = calendar.CreateDaysBefore("DL-MATERIAL-30", "Matériel ou décorations communales", profile.EventDate, 30, "SRC-VDF-ENTRY") with
+            {
+                Basis = "La Ville indique 30 jours pour le matériel et les décorations florales. Pour le matériel, les conditions générales (§ 11.3) indiquent 4 semaines. Confirmez le délai avec la Voirie."
+            };
             deadlines.AddUnique(deadline);
-            actions.AddUnique(new ActionRequirement("ACT-MUNICIPAL-MATERIAL", "Matériel ou décorations communales", RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué un besoin de matériel ou de décorations communales.", SourceForAttendance(profile.ExpectedAttendance), deadline));
+            actions.AddUnique(new ActionRequirement("ACT-MUNICIPAL-MATERIAL", "Matériel ou décorations communales", RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué un besoin de matériel ou de décorations communales.", "SRC-VDF-ENTRY", deadline));
             Use(sourceIds, SourceForAttendance(profile.ExpectedAttendance));
         }
 
         if (profile.NeedsAdvertisingBannerOrPublicPosting)
         {
-            var deadline = CreateDaysBefore("DL-ADVERTISING-20", "Affichage public ou banderole", profile.EventDate, 20, SourceForAttendance(profile.ExpectedAttendance));
+            var deadline = calendar.CreateDaysBefore("DL-ADVERTISING-20", "Affichage public ou banderole", profile.EventDate, 20, SourceForAttendance(profile.ExpectedAttendance));
             deadlines.AddUnique(deadline);
             actions.AddUnique(new ActionRequirement("ACT-ADVERTISING", "Affichage public ou banderole", RequirementStatus.Required, "Ville de Fribourg - Police locale", "Vous avez indiqué un besoin d’affichage public ou de banderole.", SourceForAttendance(profile.ExpectedAttendance), deadline));
             Use(sourceIds, SourceForAttendance(profile.ExpectedAttendance));
         }
     }
 
-    private static AssessmentResult Build(List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds) =>
-        new(
+    private static AssessmentResult Build(List<ActionRequirement> actions, List<DocumentRequirement> documents, List<InformationItem> information, List<ConfirmationItem> confirmations, List<Deadline> deadlines, HashSet<string> sourceIds)
+    {
+        foreach (var action in actions)
+        {
+            Use(sourceIds, action.SourceId);
+            if (action.Deadline is not null)
+            {
+                Use(sourceIds, action.Deadline.SourceId);
+            }
+        }
+
+        foreach (var document in documents)
+        {
+            Use(sourceIds, document.SourceId);
+        }
+
+        foreach (var item in information)
+        {
+            Use(sourceIds, item.SourceId);
+        }
+
+        foreach (var confirmation in confirmations)
+        {
+            Use(sourceIds, confirmation.SourceId);
+        }
+
+        foreach (var deadline in deadlines)
+        {
+            Use(sourceIds, deadline.SourceId);
+        }
+
+        return new(
             actions.OrderBy(action => action.Id).ToArray(),
             documents.OrderBy(document => document.Id).ToArray(),
             information.OrderBy(item => item.Id).ToArray(),
-            confirmations.OrderBy(item => item.Id).ToArray(),
+            confirmations.OrderBy(confirmation => confirmation.Id).ToArray(),
             deadlines.OrderBy(deadline => deadline.Date ?? DateOnly.MaxValue).ThenBy(deadline => deadline.Id).ToArray(),
             sourceIds.Select(id => OfficialSources.All[id]).OrderBy(source => source.Id).ToArray());
-
-    private Deadline CreateDaysBefore(string id, string label, DateOnly eventDate, int days, string sourceId)
-    {
-        var date = eventDate.AddDays(-days);
-        return new Deadline(id, label, date, $"Au moins {days} jours avant la manifestation.", DeadlineStatusFor(date), sourceId);
     }
-
-    private Deadline CreateMonthsBefore(string id, string label, DateOnly eventDate, int months, string sourceId)
-    {
-        var date = eventDate.AddMonths(-months);
-        return new Deadline(id, label, date, $"Au moins {months} mois avant la manifestation.", DeadlineStatusFor(date), sourceId);
-    }
-
-    private DeadlineStatus DeadlineStatusFor(DateOnly date) =>
-        new FribourgCalendar(_timeProvider).DeadlineStatusFor(date);
 
     private static string SourceForAttendance(int? attendance) =>
         attendance is null || attendance < 200

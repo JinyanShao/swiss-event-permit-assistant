@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(ViewData["PageTitle"] ?? $"{ViewData["Title"]} - Swiss Event Permit Assistant")</title>
     @await RenderSectionAsync("Head", required: false)
-    <script type="importmap"></script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/SwissEventPermitAssistant.Web.styles.css" asp-append-version="true" />
 </head>
 <body>
     <a class="skip-link" href="#main-content">Aller au contenu principal</a>
@@ -24,7 +22,7 @@
         <p>
             <a href="mailto:jinyanshao@proton.me?subject=Retour%20Swiss%20Event%20Permit%20Assistant">Signaler une erreur ou donner un retour</a>
             ·
-            <a href="https://github.com/JinyanShao/swiss-event-permit-assistant/issues/new" target="_blank" rel="noreferrer">Retour technique</a>
+            <a href="https://github.com/JinyanShao/swiss-event-permit-assistant/issues/new" target="_blank" rel="noopener noreferrer">Retour technique</a>
             ·
             <a asp-page="/Privacy">Confidentialité</a>
         </p>
