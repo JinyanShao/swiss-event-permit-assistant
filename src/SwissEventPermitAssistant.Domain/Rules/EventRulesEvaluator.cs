@@ -251,9 +251,12 @@ public sealed class EventRulesEvaluator
     {
         if (profile.NeedsMunicipalMaterialOrDecorations)
         {
-            var deadline = CreateDaysBefore("DL-MATERIAL-30", "Matériel ou décorations communales", profile.EventDate, 30, SourceForAttendance(profile.ExpectedAttendance));
+            var deadline = CreateDaysBefore("DL-MATERIAL-30", "Matériel ou décorations communales", profile.EventDate, 30, "SRC-VDF-ENTRY") with
+            {
+                Basis = "La Ville indique 30 jours pour le matériel et les décorations florales. Pour le matériel, les conditions générales (§ 11.3) indiquent 4 semaines. Confirmez le délai avec la Voirie."
+            };
             deadlines.AddUnique(deadline);
-            actions.AddUnique(new ActionRequirement("ACT-MUNICIPAL-MATERIAL", "Matériel ou décorations communales", RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué un besoin de matériel ou de décorations communales.", SourceForAttendance(profile.ExpectedAttendance), deadline));
+            actions.AddUnique(new ActionRequirement("ACT-MUNICIPAL-MATERIAL", "Matériel ou décorations communales", RequirementStatus.Required, "Ville de Fribourg", "Vous avez indiqué un besoin de matériel ou de décorations communales.", "SRC-VDF-ENTRY", deadline));
             Use(sourceIds, SourceForAttendance(profile.ExpectedAttendance));
         }
 

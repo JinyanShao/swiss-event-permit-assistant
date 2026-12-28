@@ -311,7 +311,9 @@ public sealed class EventRulesEvaluatorTests
             NeedsAdvertisingBannerOrPublicPosting = true
         });
 
-        Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-MATERIAL-30" && deadline.Date == new DateOnly(2026, 9, 10));
+        Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-MATERIAL-30" &&
+            deadline.Date == new DateOnly(2026, 9, 10) && deadline.SourceId == "SRC-VDF-ENTRY" &&
+            deadline.Basis.Contains("4 semaines"));
         Assert.Contains(result.Deadlines, deadline => deadline.Id == "DL-ADVERTISING-20" && deadline.Date == new DateOnly(2026, 9, 20));
     }
 
